@@ -481,6 +481,12 @@ class RustdeskImpl {
         ]));
   }
 
+  Future<void> sessionSetVideoPaused(
+      {required UuidValue sessionId, required bool paused, dynamic hint}) {
+    // The web client does not pause the remote video.
+    return Future.value();
+  }
+
   Future<void> sessionHandleFlutterKeyEvent(
       {required UuidValue sessionId,
       required String character,

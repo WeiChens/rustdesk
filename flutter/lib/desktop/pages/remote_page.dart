@@ -134,6 +134,7 @@ class _RemotePageState extends State<RemotePage>
   Worker? _waylandKeyboardModeWorker;
   bool _waylandKeyboardModeNormalized = false;
   bool _waylandKeyboardModeNormalizing = false;
+  bool _videoPausedOnMinimize = false;
 
   SessionID get sessionId => _ffi.sessionId;
 
@@ -578,6 +579,7 @@ class _RemotePageState extends State<RemotePage>
     WakelockManager.enable(_uniqueKey);
     // Update pointer lock center when window is restored
     _updatePointerLockCenterIfNeeded();
+    _setVideoPausedOnMinimize(false);
   }
 
   // When the window is unminimized, onWindowMaximize or onWindowRestore can be called when the old state was maximized or not.
@@ -587,6 +589,7 @@ class _RemotePageState extends State<RemotePage>
     WakelockManager.enable(_uniqueKey);
     // Update pointer lock center when window is maximized
     _updatePointerLockCenterIfNeeded();
+    _setVideoPausedOnMinimize(false);
   }
 
   @override
@@ -636,6 +639,22 @@ class _RemotePageState extends State<RemotePage>
     if (_ffi.inputModel.relativeMouseMode.value) {
       _ffi.inputModel.onWindowBlur();
     }
+    _setVideoPausedOnMinimize(true);
+  }
+
+  /// Pauses the remote video while the window is minimized, so the peer stops
+  /// capturing and sending frames. Resuming always runs, even if the option was
+  /// turned off in the meantime, so the video cannot stay stopped.
+  void _setVideoPausedOnMinimize(bool paused) {
+    if (paused &&
+        bind.mainGetUserDefaultOption(key: kOptionPauseVideoOnMinimize) != 'Y') {
+      return;
+    }
+    if (paused == _videoPausedOnMinimize) {
+      return;
+    }
+    _videoPausedOnMinimize = paused;
+    bind.sessionSetVideoPaused(sessionId: sessionId, paused: paused);
   }
 
   @override

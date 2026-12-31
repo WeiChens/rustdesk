@@ -572,6 +572,18 @@ impl Server {
             .count()
     }
 
+    fn get_subed_displays(&self, conn_id: i32, source: VideoSource) -> Vec<usize> {
+        let prefix = source.service_name_prefix();
+        let mut displays = self
+            .services
+            .iter()
+            .filter(|(_, s)| s.is_subed(conn_id))
+            .filter_map(|(name, _)| name.strip_prefix(prefix)?.parse::<usize>().ok())
+            .collect::<Vec<_>>();
+        displays.sort_unstable();
+        displays
+    }
+
     fn capture_displays(
         &mut self,
         conn: ConnInner,

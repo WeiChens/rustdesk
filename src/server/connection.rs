@@ -477,6 +477,9 @@ pub struct Connection<'a> {
     follow_remote_cursor: bool,
     follow_remote_window: bool,
     multi_ui_session: bool,
+    // Displays this connection was subscribed to before `Misc.pause_video` stopped the video.
+    // Empty means video is not paused.
+    paused_video_displays: Vec<usize>,
     tx_from_authed: mpsc::UnboundedSender<ipc::Data>,
     printer_data: Vec<(Instant, String, Vec<u8>)>,
     // For post requests that need to be sent sequentially.
@@ -668,6 +671,7 @@ impl Connection<'_> {
             follow_remote_cursor: false,
             follow_remote_window: false,
             multi_ui_session: false,
+            paused_video_displays: Vec::new(),
             ip: "".to_owned(),
             disable_audio: false,
             #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
@@ -4161,6 +4165,15 @@ impl Connection<'_> {
                             self.update_auto_disconnect_timer();
                         }
                     }
+                    Some(misc::Union::PauseVideo(pause)) => {
+                        if self.should_handle_render_broadcast_message() {
+                            if pause {
+                                self.pause_video();
+                            } else {
+                                self.resume_video().await;
+                            }
+                        }
+                    }
                     Some(misc::Union::VideoReceived(_)) => {
                         video_service::notify_video_frame_fetched_by_conn_id(
                             self.inner.id,
@@ -5026,6 +5039,31 @@ impl Connection<'_> {
                 );
             }
             drop(lock);
+        }
+    }
+
+    fn pause_video(&mut self) {
+        if !self.paused_video_displays.is_empty() {
+            return;
+        }
+        let video_source = self.video_source();
+        if let Some(server) = self.server.upgrade() {
+            let mut lock = server.write().unwrap();
+            let displays = lock.get_subed_displays(self.inner.id(), video_source);
+            if displays.is_empty() {
+                return;
+            }
+            self.paused_video_displays = displays;
+            // An empty display list with `exclude` unsubscribes every video service of this
+            // connection; with no subscriber left the capture loop stops until resume.
+            lock.capture_displays(self.inner.clone(), video_source, &[], false, true);
+        }
+    }
+
+    async fn resume_video(&mut self) {
+        let displays = std::mem::take(&mut self.paused_video_displays);
+        if !displays.is_empty() {
+            self.capture_displays(&displays, &[], &[]).await;
         }
     }
 
@@ -6427,6 +6465,7 @@ impl Connection<'_> {
             | Some(misc::Union::CaptureDisplays(_))
             | Some(misc::Union::RefreshVideo(_))
             | Some(misc::Union::RefreshVideoDisplay(_))
+            | Some(misc::Union::PauseVideo(_))
             | Some(misc::Union::VideoReceived(_))
             | Some(misc::Union::ChatMessage(_))
             | Some(misc::Union::AudioFormat(_))

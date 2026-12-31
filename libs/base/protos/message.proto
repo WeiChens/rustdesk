@@ -876,6 +876,10 @@ message Misc {
     // is rebuilt, and held again, the next time it is shown, before any connection names it
     // by id again, so the shape just selected is always there to give.
     uint64 request_cursor_data = 39;
+    // Controller asks the peer to stop sending video frames to this connection, or to
+    // resume the displays it was receiving before. The resume re-subscribes the same
+    // displays, so no display list is carried here.
+    bool pause_video = 40;
   }
 }
 

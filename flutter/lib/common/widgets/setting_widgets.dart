@@ -234,6 +234,8 @@ List<(String, String)> otherDefaultSettings() {
     ('Reverse mouse wheel', kKeyReverseMouseWheel),
     ('swap-left-right-mouse', kOptionSwapLeftRightMouse),
     if (isDesktop)
+      ('Pause video when minimized', kOptionPauseVideoOnMinimize),
+    if (isDesktop)
       (
         'Show displays as individual windows',
         kKeyShowDisplaysAsIndividualWindows

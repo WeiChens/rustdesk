@@ -711,6 +711,13 @@ pub fn session_switch_display(is_desktop: bool, session_id: SessionID, value: Ve
     sessions::session_switch_display(is_desktop, session_id, value);
 }
 
+/// Asks the peer to stop sending video frames to this session, or to resume them.
+pub fn session_set_video_paused(session_id: SessionID, paused: bool) {
+    if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+        session.pause_video(paused);
+    }
+}
+
 pub fn session_handle_flutter_key_event(
     session_id: SessionID,
     character: String,
